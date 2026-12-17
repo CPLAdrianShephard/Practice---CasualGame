@@ -24,7 +24,7 @@ public class GameManager : MonoBehaviour
     public TMP_Text incomeBtnText;
     public GameObject gameOverPanel;
 
-    private int money = 0;
+    private int money = 15;
     private int score = 0;
     private int bestScore = 0;
     private bool isGameOver = false;
