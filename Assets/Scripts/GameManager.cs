@@ -7,12 +7,13 @@ public class GameManager : MonoBehaviour
     [Header("Objects and prefabs")]
     public GameObject zombiePrefab;
     public GameObject bulletPrefab;
-    public Transform firePoint;
+    public Transform FirePoint;
     public Transform zombieSpawnPoint;
     public float loseLineX = -6f; 
-    [Header("Weapons sprites (0-pistol, 1-assault rifle, 2-machine gun)")]
-    public SpriteRenderer weaponSprite;
-    public Sprite[] gunSprites;
+    [Header("Weapons prefabs (0-G17, 1-M4)")]
+    public GameObject[] gunPrefabs; // 0 - Glock-17, 1 - M4  
+    private GameObject currentGun;
+    private Animator[] currentGunAnimators;
 
     [Header("Text")]
     public TMP_Text moneyText;
@@ -23,7 +24,7 @@ public class GameManager : MonoBehaviour
     public TMP_Text incomeBtnText;
     public GameObject gameOverPanel;
 
-    private int money = 15;
+    private int money = 0;
     private int score = 0;
     private int bestScore = 0;
     private bool isGameOver = false;
@@ -32,11 +33,11 @@ public class GameManager : MonoBehaviour
     private float fireInterval = 0.8f; 
     private int moneyPerShot = 1;
 
-    private int damageCost = 10;
+    private int damageCost = 12;
     private int fireRateCost = 10;
-    private int incomeCost = 10;
+    private int incomeCost = 15;
     private float zombieHp = 20f;
-    private int zombieReward = 5;
+    private int zombieReward = 3;
     private float spawnInterval = 2f;
 
     private float shootTimer = 0f;
@@ -45,6 +46,7 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        EquipGun(0);
         Time.timeScale = 1f; 
         bestScore = PlayerPrefs.GetInt("BestScore", 0);
         gameOverPanel.SetActive(false);
@@ -82,7 +84,6 @@ public class GameManager : MonoBehaviour
         foreach (GameObject z in zombies)
         {
             z.transform.Translate(Vector2.left * 1.5f * Time.deltaTime);
-
             if (z.transform.position.x <= loseLineX)
             {
                 GameOver();
@@ -101,12 +102,13 @@ public class GameManager : MonoBehaviour
 
     void Shoot()
     {
-        GameObject b = Instantiate(bulletPrefab, firePoint.position, Quaternion.identity);
+        GameObject b = Instantiate(bulletPrefab, FirePoint.position, Quaternion.identity);
         Bullet bulletScript = b.GetComponent<Bullet>();
         if (bulletScript != null)
         {
             bulletScript.damage = damage;
         }
+        TriggerGunAnimation();
         money += moneyPerShot;
         UpdateAllTexts();
     }
@@ -144,36 +146,38 @@ public class GameManager : MonoBehaviour
     public void BuyDamage()
     {
         if (money < damageCost) return;
-
         money -= damageCost;
         damage += 5f;
         damageCost = Mathf.RoundToInt(damageCost * 1.2f);
-
-        if (gunSprites.Length >= 3 && weaponSprite != null)
+        if (gunPrefabs.Length >= 2)
         {
-            if (damage >= 110f) weaponSprite.sprite = gunSprites[2];
-            else if (damage >= 60f) weaponSprite.sprite = gunSprites[1];
-            else weaponSprite.sprite = gunSprites[0];
-        }
+            Debug.Log("damage is: " + damage);
 
+            if (damage >= 40f)
+            {
+                Debug.Log("Equip M4");
+                EquipGun(1);
+            }
+            else
+            {
+                EquipGun(0);
+            }
+        }
         UpdateAllTexts();
     }
 
     public void BuyFireRate()
     {
         if (money < fireRateCost) return;
-
         money -= fireRateCost;
         fireInterval = Mathf.Max(0.1f, fireInterval - 0.08f);
         fireRateCost = Mathf.RoundToInt(fireRateCost * 1.2f);
-
         UpdateAllTexts();
     }
 
     public void BuyIncome()
     {
         if (money < incomeCost) return;
-
         money -= incomeCost;
         moneyPerShot += 1;
         incomeCost = Mathf.RoundToInt(incomeCost * 1.25f);
@@ -201,9 +205,33 @@ public class GameManager : MonoBehaviour
         moneyText.text = money + "$";
         scoreText.text = "Killed: " + score;
         bestScoreText.text = "Record: " + bestScore;
-
         damageBtnText.text = "Damage (" + damageCost + "$)";
         fireRateBtnText.text = "FireRate (" + fireRateCost + "$)";
         incomeBtnText.text = "Per shot (" + incomeCost + "$)";
+    }
+    void EquipGun(int gunIndex)
+    {
+        if (gunPrefabs == null || gunPrefabs.Length == 0) return;
+        gunIndex = Mathf.Clamp(gunIndex, 0, gunPrefabs.Length - 1);
+        if (currentGun != null)
+        {
+            Destroy(currentGun);
+        }
+        currentGun = Instantiate(gunPrefabs[gunIndex], FirePoint.position, Quaternion.identity);
+        currentGun.transform.SetParent(FirePoint);
+        currentGun.transform.localPosition = Vector3.zero;
+        currentGun.transform.localRotation = Quaternion.identity;
+        currentGunAnimators = currentGun.GetComponentsInChildren<Animator>();
+    }
+
+    void TriggerGunAnimation()
+    {
+        foreach (Animator anim in currentGunAnimators)
+        {
+            if (anim.enabled)
+            {
+                anim.Play(0, -1, 0f);
+            }
+        }
     }
 }
